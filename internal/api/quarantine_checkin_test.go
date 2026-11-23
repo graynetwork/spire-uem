@@ -164,3 +164,48 @@ func TestCheckin_EvaluatesPostureWhenHookInstalled(t *testing.T) {
 	}
 	close(block)
 }
+
+// Through the real check-in handler, a quarantined device receives the lock directive but
+// not an admin-typed shell command; the shell command arrives on the first check-in after
+// release.
+func TestCheckin_QuarantinedDeviceGetsOnlyIncidentCommands(t *testing.T) {
+	pool := invCheckinPool(t)
+	defer pool.Close()
+	ctx := context.Background()
+	repo := db.NewRepository(pool)
+	router := chi.NewRouter()
+	api.RegisterRoutes(router, repo, nil)
+
+	hw := fmt.Sprintf("quar-cmds-%d", time.Now().UnixNano())
+	devID, token := approveAndClaim(t, ctx, repo, hw)
+	if _, _, err := repo.CreateQuarantine(ctx, devID, "test", "tester", types.QuarantineSourceManual); err != nil {
+		t.Fatal(err)
+	}
+	shell, err := repo.EnqueueDeviceCommand(ctx, devID, "cat /etc/shadow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, _ := repo.EnqueueDeviceCommand(ctx, devID, types.ActionDirectivePrefix+`{"kind":"LOCK"}`)
+
+	ids := func(resp types.CheckinResponse) map[string]bool {
+		m := map[string]bool{}
+		for _, c := range resp.QueuedCommands {
+			m[c.ID] = true
+		}
+		return m
+	}
+	got := ids(checkinResp(t, router, token, hw))
+	if !got[lock.ID] {
+		t.Fatal("lock directive was not delivered to a quarantined device")
+	}
+	if got[shell.ID] {
+		t.Fatal("admin-typed shell command was delivered to a quarantined device")
+	}
+
+	if _, err := repo.ReleaseQuarantine(ctx, devID, "tester", "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if !ids(checkinResp(t, router, token, hw))[shell.ID] {
+		t.Fatal("held shell command was not delivered after release")
+	}
+}

@@ -328,8 +328,9 @@ type campaignStageView struct {
 }
 
 type campaignWorkView struct {
-	Row      campaign.DeviceWorkRow
-	Packages []db.CampaignPackageResultRow
+	Row         campaign.DeviceWorkRow
+	Packages    []db.CampaignPackageResultRow
+	Quarantined bool // device is quarantined: its work is held until release
 }
 
 func (h *Handler) renderCampaignDetail(w http.ResponseWriter, r *http.Request, status int, flashErr string) {
@@ -416,8 +417,18 @@ func (h *Handler) renderCampaignDetail(w http.ResponseWriter, r *http.Request, s
 		truncated = true
 	}
 	rows := make([]campaignWorkView, 0, len(shown))
+	shownIDs := make([]string, 0, len(shown))
 	for _, row := range shown {
-		rows = append(rows, campaignWorkView{Row: row, Packages: byDevice[row.DeviceID]})
+		shownIDs = append(shownIDs, row.DeviceID)
+	}
+	// A quarantined device's work is not dispatched, so a PENDING row is held, not slow.
+	// Display only: a lookup failure just omits the badge.
+	quarantined, qerr := h.repo.QuarantinedDeviceIDs(r.Context(), shownIDs)
+	if qerr != nil {
+		log.Printf("[web] campaign %s: quarantine lookup failed: %v", c.ID, qerr)
+	}
+	for _, row := range shown {
+		rows = append(rows, campaignWorkView{Row: row, Packages: byDevice[row.DeviceID], Quarantined: quarantined[row.DeviceID]})
 	}
 	type classCount struct {
 		Class string

@@ -162,6 +162,7 @@ func (r *Repository) ClaimDueSensorDirectivesForDevice(ctx context.Context, devi
 		  AND (s.target_tags = '{}' OR s.target_tags && $2::text[])
 		  AND (s.target_ring IS NULL OR s.target_ring = $3)
 		  AND (st.last_dispatched_at IS NULL OR st.last_dispatched_at <= $4::timestamptz - make_interval(secs => s.interval_seconds))
+		  AND `+notQuarantinedSQL("$1")+`
 		FOR UPDATE OF s SKIP LOCKED`,
 		deviceID, deviceTags, string(ring), now)
 	if err != nil {

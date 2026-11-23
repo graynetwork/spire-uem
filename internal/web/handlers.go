@@ -2006,7 +2006,7 @@ func (h *Handler) TogglePolicySelfService(w http.ResponseWriter, r *http.Request
 	}
 	if r.Header.Get("HX-Request") == "true" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if strings.HasPrefix(r.Header.Get("HX-Target"), "#policy-row-") {
+		if isPolicyRowTarget(r) {
 			_ = h.tmpl.ExecuteTemplate(w, "policy_row", pol)
 			return
 		}
@@ -4272,7 +4272,7 @@ func (h *Handler) RebootDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cmd, err := h.repo.EnqueueDeviceCommand(r.Context(), id, "/usr/sbin/reboot")
+	cmd, err := h.repo.EnqueueDeviceCommand(r.Context(), id, types.RebootCommand)
 	if err != nil {
 		http.Error(w, "Failed to queue reboot command: "+err.Error(), http.StatusInternalServerError)
 		return

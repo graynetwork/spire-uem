@@ -295,7 +295,7 @@
                 <tr class="border-b border-[#131a28] align-top">
                     <td class="px-3 py-2 text-white">{{.Row.Hostname}}{{if .Row.RebootRequired}} <span class="px-1 rounded bg-amber-900/40 text-amber-300 text-[10px]">reboot needed</span>{{end}}</td>
                     <td class="px-3 py-2 text-slate-300">{{add1 .Row.Stage}}</td>
-                    <td class="px-3 py-2">{{template "work_state_badge" .Row.State}}</td>
+                    <td class="px-3 py-2">{{template "work_state_badge" .Row.State}}{{if .Quarantined}} <span class="px-1 rounded bg-amber-900/40 text-amber-300 text-[10px]" title="This device is quarantined. Its campaign work is held until it is released, and it holds up this stage like an offline device.">held: quarantined</span>{{end}}</td>
                     <td class="px-3 py-2 text-slate-300">{{if .Row.FailureClass}}<code>{{.Row.FailureClass}}</code>{{else}}<span class="text-slate-600">-</span>{{end}}</td>
                     <td class="px-3 py-2 text-slate-300">
                         {{if .Packages}}

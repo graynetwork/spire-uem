@@ -666,7 +666,12 @@ database), and `Service` loads facts, stores the verdict and emits `posture_chan
 - **Known limits.** Rule-set overrides per tag are not implemented (fleet-wide only). The agent reports
   disk encryption through inventory; a device on an old agent fails `disk_encrypted`. Posture facts are what
   the device reported; a root user on the endpoint controls them. Verdicts are only as fresh as the last
-  check-in or sweep (up to 5 minutes). Quarantine does not yet restrict queued commands or scripts.
+  check-in or sweep (up to 5 minutes).
+- **Held work.** While a device is quarantined, every claim query (`ClaimQueuedCommandsForDevice`,
+  `ClaimScriptDirectivesForDevice`, `ClaimDueSensorDirectivesForDevice`, `ClaimCampaignDispatch`) includes a
+  `NOT EXISTS` on the active `device_quarantines` row, so the check and the claim are one statement. Commands
+  that pass `types.CommandAllowedInQuarantine` (action directives, reboot, inventory refresh) are still claimed.
+  `GatewayHub.PushCommand` and the routed-push delivery apply the same rule and fail closed on a lookup error.
 
 ## 11. Known security gaps
 

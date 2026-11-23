@@ -632,10 +632,18 @@ stopped server cannot leave a device COMPLIANT. An evaluation error stores `UNKN
 required reason, and release it with a required reason. Both are audited. The workflow `quarantine` action also
 creates a quarantine record (source `workflow`) and still adds the quarantine tag. Releasing is admin-only.
 While quarantined: the posture is `QUARANTINED` whatever else is true; the device receives only policies marked
-**Allowed in quarantine** (a checkbox on the policy form, default off); sealed network-profile secrets are never
+**Allowed in quarantine** (a checkbox on the policy form, default off, and an Allowed/Withheld toggle in the
+Quarantine column of the policies table); sealed network-profile secrets are never
 sent; script policy bodies are not sent. Withheld policies stay in the list flagged `quarantine_withheld` so
 the agent does not remove their configuration; the agent skips them and reports nothing for them. If the
 quarantine state cannot be read at check-in the device is treated as quarantined.
+
+Other work is held, not dropped, while a device is quarantined, and runs after release:
+- **Commands:** admin-typed commands stay queued. Lock, lost mode, wipe, LUKS key rotation, reboot and
+  inventory refresh still go through, at check-in and as live pushes, because they are the incident-response tools.
+- **Script runs and sensors** are not dispatched.
+- **Patch campaigns:** the device's work stays pending. Like an offline device, it holds up the stage until it is
+  released or removed from the campaign; the campaign page marks it "held: quarantined".
 
 Webhook events: `posture_changed`, `device_quarantined`, `device_released` (see `docs/WEBHOOKS.md`).
 
