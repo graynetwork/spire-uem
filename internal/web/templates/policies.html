@@ -329,16 +329,6 @@
                         <select name="fw_default_inbound" class="w-full rounded-md bg-[#0f1420] border border-[#1a2234] px-2.5 py-1.5 text-xs text-white">
                             <option value="drop">drop (deny by default)</option>
                             <option value="accept">accept (allow by default)</option>
-            <!-- Network Profile (NetworkManager) Fields -->
-            <div id="fields-network" class="hidden p-3 rounded-md bg-[#0a0e17] border border-[#1a2234] space-y-3">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block text-[11px] font-medium text-slate-300 mb-1">Profile Kind</label>
-                        <select name="np_kind" onchange="toggleNetworkKind(this.value)"
-                            class="w-full rounded-md bg-[#0f1420] border border-[#1a2234] px-2.5 py-1.5 text-xs text-white">
-                            <option value="wifi">Wi-Fi</option>
-                            <option value="wired_8021x">Wired 802.1X</option>
-                            <option value="wireguard">WireGuard VPN</option>
                         </select>
                     </div>
                     <div class="flex items-end pb-1.5">
