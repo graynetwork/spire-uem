@@ -256,6 +256,28 @@ func (r *Repository) GetActiveQuarantine(ctx context.Context, deviceID string) (
 	return q, nil
 }
 
+// QuarantinedDeviceIDs returns which of the given devices have an active quarantine.
+func (r *Repository) QuarantinedDeviceIDs(ctx context.Context, deviceIDs []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(deviceIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.pool.Query(ctx, `SELECT device_id::text FROM device_quarantines
+		WHERE device_id::text = ANY($1::text[]) AND released_at IS NULL`, deviceIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list quarantined devices: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 // ListQuarantines returns a device's quarantine history, newest first.
 func (r *Repository) ListQuarantines(ctx context.Context, deviceID string, limit int) ([]types.DeviceQuarantine, error) {
 	if limit <= 0 || limit > 200 {

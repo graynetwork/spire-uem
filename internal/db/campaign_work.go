@@ -72,7 +72,8 @@ func (r *Repository) MarkWorkRemoved(ctx context.Context, campaignID, deviceID s
 // moving it to DISPATCHED and stamping dispatched_at, returning the work list to send. It
 // returns (nil,false,nil) when there is nothing to dispatch (not pending, wrong stage, or no
 // work). The conditional UPDATE ... RETURNING makes two server instances racing to dispatch
-// the same device resolve to exactly one claim.
+// the same device resolve to exactly one claim. A quarantined device's work is not claimed;
+// it stays PENDING (holding its stage, like an offline device) until release.
 func (r *Repository) ClaimCampaignDispatch(ctx context.Context, campaignID, deviceID string, activeStage int) ([]campaign.PackageWork, bool, error) {
 	var raw []byte
 	err := r.pool.QueryRow(ctx, `
@@ -81,6 +82,7 @@ func (r *Repository) ClaimCampaignDispatch(ctx context.Context, campaignID, devi
 		WHERE campaign_id=$1 AND device_id=$2 AND stage=$3 AND state='PENDING'
 		  AND work <> '[]'::jsonb
 		  AND (deferred_until IS NULL OR deferred_until <= NOW())
+		  AND `+notQuarantinedSQL("$2")+`
 		RETURNING work`, campaignID, deviceID, activeStage).Scan(&raw)
 	if err == pgx.ErrNoRows {
 		return nil, false, nil

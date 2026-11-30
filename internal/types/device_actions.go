@@ -2,6 +2,7 @@ package types
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -16,6 +17,29 @@ const ActionDirectivePrefix = "__spire_action__:"
 // cadence. The agent recognizes it, arms a one-shot force flag, triggers a check-in, and
 // reports the command completed. It carries no arguments and touches no shell.
 const InventoryRefreshCommand = "__spire_inventory_refresh__"
+
+// RebootCommand is the queued command the admin Reboot action enqueues.
+const RebootCommand = "/usr/sbin/reboot"
+
+// QuarantineAllowedCommands are the exact queued command strings still delivered to a
+// quarantined device, besides any ActionDirectivePrefix directive (lock, lost mode, wipe,
+// key rotation). They are the incident-response tools; an admin-typed shell command stays
+// QUEUED until the device is released.
+var QuarantineAllowedCommands = []string{InventoryRefreshCommand, RebootCommand}
+
+// CommandAllowedInQuarantine reports whether a queued command may be delivered to a
+// quarantined device. It must agree with the SQL filter in ClaimQueuedCommandsForDevice.
+func CommandAllowedInQuarantine(command string) bool {
+	if strings.HasPrefix(command, ActionDirectivePrefix) {
+		return true
+	}
+	for _, c := range QuarantineAllowedCommands {
+		if command == c {
+			return true
+		}
+	}
+	return false
+}
 
 // ActionKind enumerates the structured lost-device actions dispatched over the command queue.
 type ActionKind string

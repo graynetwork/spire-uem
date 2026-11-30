@@ -382,7 +382,12 @@ func (h *GatewayHub) readLoop(c *clientConn) {
 }
 
 // PushCommand immediately transmits a TYPE_COMMAND_PUSH frame over the device's active WebSocket if connected.
+// A command a quarantined device may not receive is not pushed and stays QUEUED; the same
+// holds when the quarantine state cannot be read (fail closed).
 func (h *GatewayHub) PushCommand(ctx context.Context, deviceID string, cmd types.CommandDTO) bool {
+	if h.commandHeldByQuarantine(ctx, deviceID, cmd.Command) {
+		return false
+	}
 	h.mu.RLock()
 	client, ok := h.clients[deviceID]
 	h.mu.RUnlock()

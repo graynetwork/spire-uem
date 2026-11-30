@@ -356,7 +356,7 @@ func (h *Handler) apiDeviceReboot(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	cmd, err := h.repo.EnqueueDeviceCommand(r.Context(), dev.ID, "/usr/sbin/reboot")
+	cmd, err := h.repo.EnqueueDeviceCommand(r.Context(), dev.ID, types.RebootCommand)
 	if err != nil {
 		log.Printf("[admin-api] queue reboot: %v", err)
 		writeAPIError(w, r, http.StatusInternalServerError, "internal_error", "internal server error")

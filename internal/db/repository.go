@@ -1380,19 +1380,33 @@ func (r *Repository) EnqueueDeviceCommand(ctx context.Context, deviceID, command
 	return &cmd, nil
 }
 
+// notQuarantinedSQL returns a SQL condition that is true only while the device identified by
+// the given expression has no active quarantine. Claim queries use it so the check and the
+// claim happen in one statement: a device quarantined a moment earlier cannot slip work
+// through a separate read.
+func notQuarantinedSQL(deviceIDExpr string) string {
+	return `NOT EXISTS (SELECT 1 FROM device_quarantines dq WHERE dq.device_id = ` + deviceIDExpr + ` AND dq.released_at IS NULL)`
+}
+
 // ClaimQueuedCommandsForDevice fetches QUEUED commands for deviceID and marks them RUNNING.
+// While the device is quarantined only incident-response commands are claimed (see
+// types.CommandAllowedInQuarantine); the rest stay QUEUED and are delivered after release.
+// left() is used rather than LIKE because '_' in the directive prefix is a LIKE wildcard.
 func (r *Repository) ClaimQueuedCommandsForDevice(ctx context.Context, deviceID string) ([]types.CommandDTO, error) {
-	const query = `
+	query := `
 		UPDATE device_commands
 		SET status = 'RUNNING'
 		WHERE id IN (
 			SELECT id FROM device_commands
 			WHERE device_id = $1 AND status = 'QUEUED'
+			  AND (` + notQuarantinedSQL("$1") + `
+			       OR left(command, length($2::text)) = $2::text
+			       OR command = ANY($3::text[]))
 			ORDER BY created_at ASC
 		)
 		RETURNING id, command
 	`
-	rows, err := r.pool.Query(ctx, query, deviceID)
+	rows, err := r.pool.Query(ctx, query, deviceID, types.ActionDirectivePrefix, types.QuarantineAllowedCommands)
 	if err != nil {
 		return nil, fmt.Errorf("claim queued commands: %w", err)
 	}

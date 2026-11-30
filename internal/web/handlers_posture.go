@@ -193,12 +193,27 @@ func (h *Handler) SetPolicyQuarantineAllowed(w http.ResponseWriter, r *http.Requ
 			"name": pol.Name, "allowed_in_quarantine": allowed,
 		})
 	}
-	if r.Header.Get("HX-Request") == "true" || strings.Contains(r.Header.Get("Accept"), "application/json") {
+	if strings.Contains(r.Header.Get("Accept"), "application/json") {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"policy_id": id, "allowed_in_quarantine": allowed})
 		return
 	}
+	if r.Header.Get("HX-Request") == "true" {
+		// The policies table swaps the whole row so the toggle shows the new state.
+		pol.AllowedInQuarantine = allowed
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if err := h.tmpl.ExecuteTemplate(w, "policy_row", pol); err != nil {
+			log.Printf("[web] render policy_row error: %v", err)
+		}
+		return
+	}
 	http.Redirect(w, r, "/admin/policies", http.StatusSeeOther)
+}
+
+// isPolicyRowTarget reports whether an htmx request targets a row of the policies table.
+// htmx sends the target element's id without a leading '#'; both forms are accepted.
+func isPolicyRowTarget(r *http.Request) bool {
+	return strings.HasPrefix(strings.TrimPrefix(r.Header.Get("HX-Target"), "#"), "policy-row-")
 }
 
 func pFormBool(s string) bool {

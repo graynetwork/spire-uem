@@ -121,6 +121,9 @@ func (h *GatewayHub) deliverLocalFrame(kind, deviceID string, payload json.RawMe
 	}
 	switch kind {
 	case routeKindCommandPush:
+		if h.routedCommandHeldByQuarantine(deviceID, payload) {
+			return false
+		}
 		return client.writeFrame(types.GatewayFrame{Type: types.FrameTypeCommandPush, DeviceID: deviceID, Timestamp: time.Now().UTC(), Payload: payload}) == nil
 	case routeKindTriggerCheckin:
 		return client.writeFrame(types.GatewayFrame{Type: types.FrameTypeTriggerCheckin, DeviceID: deviceID, Timestamp: time.Now().UTC()}) == nil

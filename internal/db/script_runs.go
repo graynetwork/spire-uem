@@ -121,12 +121,14 @@ func (r *Repository) ClaimScriptDirectivesForDevice(ctx context.Context, deviceI
 	}
 	defer tx.Rollback(ctx)
 
+	// A quarantined device claims nothing: its runs stay QUEUED until release.
 	rows, err := tx.Query(ctx, `
 		UPDATE script_runs
 		SET status='RUNNING'
 		WHERE id IN (
 			SELECT id FROM script_runs
 			WHERE device_id=$1 AND status='QUEUED'
+			  AND `+notQuarantinedSQL("$1")+`
 			ORDER BY created_at ASC
 			FOR UPDATE SKIP LOCKED
 		)
